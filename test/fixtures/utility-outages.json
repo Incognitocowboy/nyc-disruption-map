@@ -1,0 +1,30 @@
+[
+  {
+    "id": "fx-1001",
+    "utility": "Demo Electric",
+    "customersOut": 1240,
+    "cause": "Underground cable failure",
+    "startedAt": "2026-11-30T15:10:00Z",
+    "estimatedRestoration": "2026-11-30T23:00:00Z",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[-73.9445, 40.6795], [-73.9330, 40.6800], [-73.9318, 40.6728], [-73.9440, 40.6722], [-73.9445, 40.6795]]]
+    }
+  },
+  {
+    "id": "fx-1002",
+    "utility": "Demo Electric",
+    "customersOut": 86,
+    "cause": "Equipment damage",
+    "startedAt": "2026-11-30T17:40:00Z",
+    "geometry": { "type": "Point", "coordinates": [-73.8302, 40.7590] }
+  },
+  {
+    "id": "fx-1003",
+    "utility": "Demo Electric",
+    "customersOut": 12,
+    "cause": "Under investigation",
+    "startedAt": "2026-11-30T18:05:00Z",
+    "geometry": { "type": "Point", "coordinates": [-73.9020, 40.8610] }
+  }
+]

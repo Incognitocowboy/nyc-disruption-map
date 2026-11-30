@@ -1,0 +1,21 @@
+# Local stand-in for Neon. Same Postgres major version and PostGIS extension.
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    # The official image is amd64-only; Apple Silicon runs it under emulation.
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: outage
+      POSTGRES_PASSWORD: outage
+      POSTGRES_DB: outage
+    ports:
+      - "54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, so the check fails during the init-time unix-socket-only boot
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U outage"]
+      interval: 2s
+      retries: 30
+volumes:
+  pgdata:
