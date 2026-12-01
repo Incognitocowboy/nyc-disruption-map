@@ -1,5 +1,7 @@
 # NYC Disruption Map
 
+**Live demo: [nyc-disruption-map.vercel.app](https://nyc-disruption-map.vercel.app)**
+
 **Is my train okay?** One live map of what's broken in New York City right now: subway
 delays measured from live train positions, MTA service alerts, 311 outage reports, weather
 alerts and neighbor reports, in one calm screen that updates itself.
@@ -194,9 +196,9 @@ npm test
 
 ## Deploying
 
-A free setup, step by step in [DEPLOY.md](DEPLOY.md): Neon for Postgres + PostGIS, a scheduled
-GitHub Action that runs the ingestion every 15 minutes, and a free Render web service
-(`render.yaml`). On a paid host, run `npm run ingest` as an always-on worker instead for
+The live demo runs entirely on free tiers, step by step in [DEPLOY.md](DEPLOY.md): Neon for
+Postgres + PostGIS, a scheduled GitHub Action that ingests every 15 minutes, and Vercel for the
+site. On a host with an always-on process, run `npm run ingest` as a worker instead for
 minute-by-minute subway delays.
 
 ## Project layout
