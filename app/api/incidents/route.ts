@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
          'id', i.id, 'source', i.source, 'category', i.category, 'severity', i.severity,
          'title', i.title, 'description', i.description, 'status', i.status,
          'startedAt', i.started_at, 'updatedAt', i.updated_at,
-         'affectedCount', i.affected_count, 'routes', i.routes,
+         'affectedCount', i.affected_count, 'routes', i.routes, 'alertType', i.raw->>'alert_type', 'agencies', COALESCE(i.raw->'agencies', '[]'::jsonb),
          'confirmations', (SELECT count(*) FROM confirmations c WHERE c.incident_id = i.id)::int
        )
      ) AS feature

@@ -75,7 +75,9 @@ export function normalizeMtaFeed(feed: MtaFeed, now = new Date()): NormalizedInc
         stops: uniq(stops, (s) => s.agency + "|" + s.stopId),
         routes: uniq(routes, (r) => r.agency + "|" + r.routeId),
       },
-      raw: { alert_type: merc.alert_type ?? null, active_period: a.active_period ?? [] },
+      // Agencies matter: Metro-North and LIRR reuse route ids like "3" and "5".
+      raw: { alert_type: merc.alert_type ?? null, active_period: a.active_period ?? [],
+             agencies: [...new Set(ents.map((x) => x.agency_id).filter(Boolean))] },
     });
   }
   return out;

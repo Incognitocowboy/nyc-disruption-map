@@ -12,7 +12,8 @@
     "ingest": "tsx worker/index.ts",
     "ingest:once": "tsx worker/index.ts --once",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "vapid": "tsx scripts/vapid.ts"
   },
   "author": "",
   "license": "ISC",
@@ -20,11 +21,14 @@
   "dependencies": {
     "adm-zip": "^0.6.1",
     "csv-parse": "^7.0.3",
+    "gtfs-realtime-bindings": "^2.2.0",
+    "lucide-react": "^1.84.0",
     "maplibre-gl": "^5.24.1",
     "next": "^15.5.29",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -34,6 +38,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "dotenv": "^18.0.10",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

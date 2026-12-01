@@ -42,6 +42,8 @@ describe("MTA alerts", () => {
     expect(out[0].title).toBe("[C][E] delays");
     expect(out[0].routes).toEqual(["C", "E"]);
     expect(out[0].location).toMatchObject({ kind: "transit", stops: [{ agency: "MTASBWY", stopId: "A25" }] });
+    // Metro-North reuses route ids like "3"; the agency travels with the alert.
+    expect(out[0].raw).toMatchObject({ agencies: ["MTASBWY"] });
   });
 
   it("treats an open-ended or end=0 period as active", () => {

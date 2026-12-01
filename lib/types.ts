@@ -4,7 +4,7 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const SOURCES = ["mta", "nyc311", "nws", "utility", "user"] as const;
+export const SOURCES = ["mta", "mta_rt", "nyc311", "nws", "odin", "utility", "user"] as const;
 export type SourceId = (typeof SOURCES)[number];
 
 /** Where an incident sits on the map. */
@@ -41,6 +41,8 @@ export interface SourceAdapter {
    */
   fullSnapshot: boolean;
   fetch(): Promise<NormalizedIncident[]>;
+  /** Optional: write data other than incidents that the last fetch produced. */
+  persist?(client: import("pg").PoolClient): Promise<void>;
 }
 
 /** GeoJSON feature properties the API sends to the map. */
@@ -56,5 +58,9 @@ export interface IncidentProps {
   updatedAt: string;
   affectedCount: number | null;
   routes: string[];
+  /** MTA alert type ("Delays", "Planned - Part Suspended"…) for transit alerts. */
+  alertType: string | null;
+  /** Transit agencies an MTA alert names (MTASBWY = subway). Empty for other sources. */
+  agencies: string[];
   confirmations: number;
 }

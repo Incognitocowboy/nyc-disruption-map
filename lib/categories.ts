@@ -16,6 +16,8 @@ export const CATEGORY_META: Record<Category, { label: string; color: string }> =
 
 export const SOURCE_META: Record<SourceId, { label: string; short: string }> = {
   mta:     { label: "MTA GTFS-realtime alerts", short: "MTA" },
+  mta_rt:  { label: "Subway delays (live trip updates)", short: "Delays" },
+  odin:    { label: "DOE ODIN utility outage feed", short: "ODIN" },
   nyc311:  { label: "NYC 311 service requests", short: "311" },
   nws:     { label: "National Weather Service", short: "NWS" },
   utility: { label: "Electric utility (demo fixture)", short: "Utility" },
