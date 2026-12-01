@@ -24,6 +24,12 @@ export function getPool(): pg.Pool {
       max: 5,
       ssl: needsSsl(url) ? { rejectUnauthorized: true } : undefined,
     });
+    // An idle client losing its connection (database restart, Neon scaling to
+    // zero, laptop sleep) emits 'error' on the pool. Unhandled, that kills the
+    // process; handled, the pool discards the client and reconnects on next use.
+    globalThis.__outagePool.on("error", (err) => {
+      console.error("[db] idle connection lost:", err.message);
+    });
   }
   return globalThis.__outagePool;
 }
