@@ -1,53 +1,70 @@
-# Deploying the live demo
+# Deploying the live demo (free setup)
 
-Two services on [Render](https://render.com) (the web app and the ingestion worker) and a
-[Neon](https://neon.tech) Postgres database with PostGIS. `render.yaml` describes the Render
-side; you create the accounts and paste the secrets.
+Three free services, each doing one job:
 
-**Cost to expect:** Neon's free tier covers this database. On Render, the web app needs a paid
-instance (Starter) because it keeps a live connection open for each viewer, and the worker
-needs Standard (2 GB) because the subway timetable peaks around 420 MB while loading. Check
-Render's current pricing before you start.
+| Piece | Runs on | Cost |
+|---|---|---|
+| Database (Postgres + PostGIS) | [Neon](https://neon.tech) free plan | free |
+| Data updates every 15 min | GitHub Actions (`.github/workflows/ingest.yml`) | free for public repos |
+| Website | [Render](https://render.com) free web service (`render.yaml`) | free |
+
+**What "free" costs you:**
+- Data refreshes every **15 minutes** (GitHub sometimes starts scheduled runs a few minutes
+  late), not every minute.
+- The site **sleeps after 15 minutes without visitors** and takes up to a minute to wake on the
+  next visit.
+- GitHub pauses scheduled workflows in a public repo after **60 days with no commits**. Push any
+  commit, or re-enable the workflow under **Actions**, to restart it.
+
+The paid alternative (always-on worker, minute-by-minute delays) is in git history: see the
+`render.yaml` in commit `dddf9e1`.
 
 ## 1. Database (Neon)
 
-1. Create a Neon project in the US East region (closest to the MTA feeds).
-2. In the SQL editor run `CREATE EXTENSION postgis;` (the first migration also does this).
-3. Copy two connection strings from the dashboard:
-   - **Direct** (host without `-pooler`) → `DATABASE_URL`. Live updates use `LISTEN/NOTIFY`,
-     which needs a session that stays open.
-   - **Pooled** (host with `-pooler`) → `DATABASE_URL_POOLED` (optional, for API queries).
+1. Create a Neon project in **AWS US East**.
+2. In **Settings → Compute**, keep the compute size at **0.25 CU** (the free allowance is
+   counted in compute-hours, and a bigger size uses it faster).
+3. In the **SQL Editor** run `CREATE EXTENSION postgis;`
+4. Under **Connect**, copy the connection string with **connection pooling off** (host without
+   `-pooler`). This is `DATABASE_URL` for both GitHub and Render. Live updates use
+   `LISTEN/NOTIFY`, which needs a direct connection.
 
-## 2. Secrets to have ready
+## 2. Secrets for GitHub Actions
 
-| Variable | Where it comes from |
-|---|---|
-| `DATABASE_URL`, `DATABASE_URL_POOLED` | Neon, step 1 |
-| `NWS_USER_AGENT` | Any contact string the Weather Service can reach you at, e.g. `nyc-disruption-map (you@example.com)` |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Run `npm run vapid` locally. Use **new** keys for production, not your dev ones |
-| `RESEND_API_KEY`, `EMAIL_FROM` | [Resend](https://resend.com), for sign-in emails. Without it, sign-in is disabled in production |
-| `NYC_OPEN_DATA_APP_TOKEN` | Optional; raises 311 rate limits |
+Put the values in `deploy-secrets.local.txt` (gitignored; it already holds freshly generated
+push keys), then load them all into the repository's Actions secrets in one command:
 
-## 3. Render
+```bash
+gh secret set -f deploy-secrets.local.txt --repo Incognitocowboy/nyc-disruption-map
+```
 
-1. Push this repository to GitHub.
-2. In Render: **New → Blueprint**, pick the repository. Render reads `render.yaml` and proposes
-   both services plus the `nyc-disruption-shared` environment group.
-3. Fill in the secrets from step 2 in the environment group, then create.
-4. The first deploy runs the migrations and loads the MTA's static GTFS (about 30 s) before
-   starting the web app. The worker starts polling right away; subway data appears within a
-   minute.
+Secrets the workflow reads: `DATABASE_URL`, `NWS_USER_AGENT`, `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and optionally `NYC_OPEN_DATA_APP_TOKEN`.
+
+Then start the first run by hand (it creates the tables and loads the MTA's stops):
+
+```bash
+gh workflow run "Ingest feeds" --repo Incognitocowboy/nyc-disruption-map
+```
+
+## 3. Website (Render)
+
+1. In Render: **New → Blueprint**, connect GitHub, and pick `nyc-disruption-map`.
+2. Render reads `render.yaml` and proposes one **free** web service. Fill in `DATABASE_URL`
+   and the three `VAPID_*` values with the same values as above. `RESEND_API_KEY` and
+   `EMAIL_FROM` are optional: without them, sign-in and saved-place alerts are off, and
+   everything else works.
+3. Create. The first build takes a few minutes.
 
 ## 4. Check it
 
-- `https://<your-app>.onrender.com/api/sources` lists each feed with its last successful run.
-- The home screen should show a headline like "No subway delays" or "N lines delayed" within a
-  minute of the worker starting.
-- Add the URL to the top of `README.md` as the live demo link.
+- `https://<your-app>.onrender.com/api/sources` lists each feed and when it last ran.
+- In GitHub, **Actions → Ingest feeds** should show a green run every ~15 minutes.
+- Add the site's URL to the top of `README.md` as the live demo link.
 
 ## Notes
 
-- Push notifications need HTTPS, which Render provides.
-- The demo utility outages are labelled `[Demo]`. Set `UTILITY_SOURCE=off` to hide them.
-- Neon's free tier suspends idle databases. The worker polls every minute, so it stays
-  awake. The pool reconnects automatically if a connection drops.
+- The demo utility outages are labelled `[Demo]`. Set `UTILITY_SOURCE=off` in the workflow to
+  hide them.
+- Push notifications need HTTPS, which Render provides. On this setup, new alerts are matched
+  and sent each time the workflow runs.

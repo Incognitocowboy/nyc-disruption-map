@@ -1,0 +1,69 @@
+# Free-tier ingestion: one pass over every feed every 15 minutes, written to Neon.
+# Runs migrations first (idempotent) and loads the MTA static GTFS if the database is empty.
+#
+# Why 15 minutes: Neon's free compute pauses after 5 idle minutes and has a monthly
+# compute allowance. A shorter interval keeps it awake almost all month. Change the
+# cron below if you move to a paid database.
+name: Ingest feeds
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      NWS_USER_AGENT: ${{ secrets.NWS_USER_AGENT }}
+      NYC_OPEN_DATA_APP_TOKEN: ${{ secrets.NYC_OPEN_DATA_APP_TOKEN }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+      UTILITY_SOURCE: fixture
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Week number (cache key for timetable downloads)
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache/gtfs
+          key: gtfs-${{ steps.week.outputs.week }}
+
+      # Until the database secret exists (before setup), skip quietly instead of
+      # failing every 15 minutes.
+      - name: Check secrets
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::DATABASE_URL secret is not set yet; skipping. See DEPLOY.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.ready == 'true'
+        run: npm run db:migrate
+      - if: steps.check.outputs.ready == 'true'
+        run: npm run gtfs:load -- --if-empty
+      - if: steps.check.outputs.ready == 'true'
+        run: npm run ingest:once

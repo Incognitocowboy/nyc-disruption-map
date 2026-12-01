@@ -321,7 +321,8 @@ export default function MapApp() {
   }, [data]);
 
   const sourceTrouble = sources.filter((s) => s.source !== "user" &&
-    (s.lastError || !s.lastOkAt || Date.now() - new Date(s.lastOkAt).getTime() > 20 * 60_000));
+    // Scheduled runs (every 15 min, sometimes late) shouldn't look like an outage.
+    (s.lastError || !s.lastOkAt || Date.now() - new Date(s.lastOkAt).getTime() > 45 * 60_000));
 
   /* Selection follows the open incident. */
   const selected = view.kind === "incident" ? byId.get(view.id) ?? null : null;
@@ -378,7 +379,10 @@ export default function MapApp() {
   const flyTo = (lng: number, lat: number) => mapRef.current?.easeTo({ center: [lng, lat], zoom: 14.5, duration: 600 });
 
   /* ---------------------------------------------------------------- UI */
-  const liveText = live === "down" ? "Reconnecting…" : live === "connecting" ? "Connecting…" : `Live · updated ${lastSync ? clock(lastSync) : "now"}`;
+  // Say how fresh the subway data is, not when this browser last asked: on the free
+  // setup the feeds update every ~15 minutes.
+  const dataAt = lines[0]?.updatedAt ?? lastSync;
+  const liveText = live === "down" ? "Reconnecting…" : live === "connecting" ? "Connecting…" : `Live · data from ${dataAt ? clock(dataAt) : "now"}`;
 
   return (
     <div className="app">

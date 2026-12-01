@@ -8,3 +8,6 @@ next-env.d.ts
 
 # Local tool settings (Claude Code)
 .claude/
+
+# Production secrets kept locally while deploying
+deploy-secrets.local.txt

@@ -5,6 +5,7 @@
  *
  *   npm run gtfs:load            # every feed
  *   npm run gtfs:load -- subway  # just one
+ *   npm run gtfs:load -- --if-empty  # only when nothing is loaded yet
  *
  * Zips are cached in .cache/gtfs. Re-running replaces each agency's rows.
  */
@@ -140,7 +141,17 @@ async function loadFeed(feed: Feed, seenRoutes: Set<string>) {
 }
 
 async function main() {
-  const only = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  // --if-empty: skip when stops are already loaded (scheduled runs call this every time).
+  if (args.includes("--if-empty")) {
+    const { rows } = await getPool().query<{ n: number }>("SELECT count(*)::int AS n FROM transit_stops");
+    if (rows[0].n > 0) {
+      console.log(`static GTFS already loaded (${rows[0].n} stops); skipping`);
+      await getPool().end();
+      return;
+    }
+  }
+  const only = args.filter((a) => !a.startsWith("--"));
   const feeds = only.length ? FEEDS.filter((f) => only.includes(f.key) || only.includes(f.mode)) : FEEDS;
   const seen = new Set<string>();
   for (const f of feeds) await loadFeed(f, seen);

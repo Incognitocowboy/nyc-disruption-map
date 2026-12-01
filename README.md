@@ -194,10 +194,10 @@ npm test
 
 ## Deploying
 
-Step by step in [DEPLOY.md](DEPLOY.md): Neon for Postgres + PostGIS, and a Render Blueprint
-(`render.yaml`) for the web app and the ingestion worker. Any host that keeps a Node process
-running can serve the live stream. On serverless hosts such as Vercel the SSE route times
-out, so swap it for a hosted pub/sub (the client already falls back to polling).
+A free setup, step by step in [DEPLOY.md](DEPLOY.md): Neon for Postgres + PostGIS, a scheduled
+GitHub Action that runs the ingestion every 15 minutes, and a free Render web service
+(`render.yaml`). On a paid host, run `npm run ingest` as an always-on worker instead for
+minute-by-minute subway delays.
 
 ## Project layout
 
