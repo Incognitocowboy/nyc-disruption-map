@@ -1,0 +1,52 @@
+# Render Blueprint: the web app and the ingestion worker.
+# The database is Neon (Postgres + PostGIS); see DEPLOY.md.
+envVarGroups:
+  - name: nyc-disruption-shared
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Neon DIRECT connection string (host without "-pooler"): LISTEN/NOTIFY needs it.
+      - key: DATABASE_URL
+        sync: false
+      # Optional: Neon pooled string for short API queries.
+      - key: DATABASE_URL_POOLED
+        sync: false
+      - key: NWS_USER_AGENT
+        sync: false
+      - key: UTILITY_SOURCE
+        value: fixture
+      - key: NYC_OPEN_DATA_APP_TOKEN
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+services:
+  - type: web
+    name: nyc-disruption-map
+    runtime: node
+    plan: starter
+    # tsx (used by migrations) is a dev dependency, so include dev deps at build time.
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npm run db:migrate && npm run gtfs:load
+    startCommand: npm start
+    healthCheckPath: /api/sources
+    envVars:
+      - fromGroup: nyc-disruption-shared
+
+  - type: worker
+    name: nyc-disruption-worker
+    runtime: node
+    # The subway timetable peaks around 420 MB while loading; starter's 512 MB is too tight.
+    plan: standard
+    buildCommand: npm ci --include=dev
+    startCommand: npm run ingest
+    envVars:
+      - fromGroup: nyc-disruption-shared

@@ -1,9 +1,30 @@
 # NYC Disruption Map
 
-When the power, the subway or the water goes out, the information is scattered across
-agency sites, utility maps and social posts. This app pulls the official feeds and
-neighbor reports into **one live map of New York City**, and answers the question
-people actually have: *what's broken near me, and is it just me?*
+**Is my train okay?** One live map of what's broken in New York City right now: subway
+delays measured from live train positions, MTA service alerts, 311 outage reports, weather
+alerts and neighbor reports, in one calm screen that updates itself.
+
+<p align="center">
+  <img src="docs/images/demo.gif" width="300" alt="Phone: '11 lines delayed' home screen, then the B train's detail (part suspended, 32 min typical delay), then live arrivals at Times Sq-42 St with per-train delays">
+</p>
+
+![Desktop: a floating panel listing delayed subway lines over a dark map of New York with clustered incident counts and suspended lines drawn in red](docs/images/desktop.png)
+
+*Captured live during an evening rush with a B/D suspension. Nothing in these images is mocked.*
+
+## How it works, in four lines
+
+1. **A worker polls six public feeds** (MTA alerts, eight subway trip-update feeds, NYC 311,
+   NWS, DOE ODIN, neighbor reports) and normalizes everything into one `incidents` table in PostGIS.
+2. **Subway delays are computed, not reported.** The MTA publishes predicted arrivals but no
+   delay figure, so each live train is matched to its scheduled trip and compared.
+3. **Postgres pushes changes to the browser** (`LISTEN/NOTIFY` → Server-Sent Events), so the
+   map updates within about a second without the page polling.
+4. **Geospatial SQL does the thinking:** "near me" in true meters, DBSCAN clusters for
+   "likely area-wide", report de-duplication, and matching new incidents to saved places.
+
+The interesting problems, and how each was solved, are written up in
+[docs/engineering.md](docs/engineering.md).
 
 ## What it does
 
@@ -173,16 +194,15 @@ npm test
 
 ## Deploying
 
-- **Web app:** any Node host that keeps a process running (Fly.io, Render, Railway)
-  handles the SSE stream directly. On Vercel, SSE functions time out, so swap
-  `/api/stream` for a hosted pub/sub (Ably, Pusher) fed by the worker. The client already
-  falls back to polling every 2 minutes.
-- **Worker:** a small always-on process (`npm run ingest`), or `npm run ingest:once` on a
-  1-minute cron (GitHub Actions, Fly Machines).
+Step by step in [DEPLOY.md](DEPLOY.md): Neon for Postgres + PostGIS, and a Render Blueprint
+(`render.yaml`) for the web app and the ingestion worker. Any host that keeps a Node process
+running can serve the live stream. On serverless hosts such as Vercel the SSE route times
+out, so swap it for a hosted pub/sub (the client already falls back to polling).
 
 ## Project layout
 
 ```
+docs/                engineering write-up and README images
 app/api/…            Next.js route handlers (incidents, subway, auth, places, push, alerts…)
 components/          MapApp (map + sidebar), Subway (line board, arrivals), Alerts (sign-in, places, inbox)
 public/sw.js         service worker for push notifications
