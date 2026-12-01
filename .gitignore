@@ -5,3 +5,6 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .cache
+
+# Local tool settings (Claude Code)
+.claude/
