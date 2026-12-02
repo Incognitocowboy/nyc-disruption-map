@@ -23,7 +23,14 @@ export const ADAPTERS: SourceAdapter[] = [mtaAdapter, mtaRtAdapter, nyc311Adapte
 async function runSource(a: SourceAdapter) {
   const pool = getPool();
   const t0 = Date.now();
-  const client = await pool.connect();
+  // If the database can't be reached, log and try again next tick instead of crashing.
+  let client: import("pg").PoolClient;
+  try {
+    client = await pool.connect();
+  } catch (err) {
+    console.error(`[${a.id}] database unreachable: ${err instanceof Error ? err.message : err}`);
+    return;
+  }
   try {
     const items = await a.fetch();
     const stats = await applyBatch(client, a.id, items, a.fullSnapshot);
@@ -56,7 +63,13 @@ async function runMaintenance() {
 }
 
 async function runAlerts() {
-  const client = await getPool().connect();
+  let client: import("pg").PoolClient;
+  try {
+    client = await getPool().connect();
+  } catch (e) {
+    console.error("[alerts] database unreachable:", e instanceof Error ? e.message : e);
+    return;
+  }
   try {
     const r = await matchAndNotify(client);
     if (r.created || r.pushed) console.log(`[alerts] ${r.created} new matches · ${r.pushed} pushes sent`);
