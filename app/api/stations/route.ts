@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DAILY_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +23,5 @@ export async function GET() {
      LEFT JOIN served v ON v.station_id = s.stop_id
      WHERE s.agency_id = 'MTASBWY' AND s.parent_id IS NULL`,
   );
-  return NextResponse.json(rows[0].fc, { headers: { "Cache-Control": "public, max-age=300" } });
+  return NextResponse.json(rows[0].fc, { headers: DAILY_CACHE });
 }

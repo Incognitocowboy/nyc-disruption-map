@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SHORT_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -14,5 +15,5 @@ export async function GET() {
        FROM incidents WHERE source = 'user'
      ORDER BY 1`,
   );
-  return NextResponse.json({ sources: rows }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ sources: rows }, { headers: SHORT_CACHE });
 }

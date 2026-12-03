@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SHARED_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 import { parseBbox } from "@/lib/geo";
 import { CATEGORIES } from "@/lib/types";
@@ -32,7 +33,11 @@ export async function GET(req: NextRequest) {
     `SELECT json_build_object(
        'type', 'Feature',
        'id', i.id,
-       'geometry', ST_AsGeoJSON(ST_SimplifyPreserveTopology(i.geom, 0.00005), 5)::json,
+       -- Only severe transit trouble is drawn as a line on the map; everything else on a
+       -- route ships as one point (enough to zoom to). Route shapes were most of the payload.
+       'geometry', ST_AsGeoJSON(CASE
+           WHEN i.source IN ('mta', 'mta_rt') AND i.severity < 3 THEN ST_PointOnSurface(i.geom)
+           ELSE ST_SimplifyPreserveTopology(i.geom, 0.0001) END, 4)::json,
        'properties', json_build_object(
          'id', i.id, 'source', i.source, 'category', i.category, 'severity', i.severity,
          'title', i.title, 'description', i.description, 'status', i.status,
@@ -49,6 +54,6 @@ export async function GET(req: NextRequest) {
   );
   return NextResponse.json(
     { type: "FeatureCollection", features: rows.map((r) => r.feature) },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers: SHARED_CACHE },
   );
 }

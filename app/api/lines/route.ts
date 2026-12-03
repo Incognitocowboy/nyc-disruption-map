@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SHORT_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +14,5 @@ export async function GET() {
        LEFT JOIN transit_routes r ON r.agency_id = 'MTASBWY' AND r.route_id = l.route_id
       ORDER BY l.route_id`,
   );
-  return NextResponse.json({ lines: rows }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ lines: rows }, { headers: SHORT_CACHE });
 }

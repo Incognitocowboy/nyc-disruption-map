@@ -99,12 +99,18 @@ export default function MapApp() {
   const home = useCallback(() => setStack([{ kind: "home" }]), []);
 
   /* --------------------------------------------------------- data load */
-  const load = useCallback(async () => {
+  /**
+   * Shared data comes from the CDN cache (refreshed at most every 1–2 minutes), so open tabs
+   * don't each query the database. `fresh` skips the cache, used right after the visitor's
+   * own report or confirmation so they see it immediately.
+   */
+  const load = useCallback(async (fresh = false) => {
+    const q = fresh ? `?fresh=${Date.now()}` : "";
     const [inc, ln, hs, src] = await Promise.all([
-      fetch("/api/incidents").then((r) => r.json() as Promise<FC>),
-      fetch("/api/lines").then((r) => r.json()).catch(() => ({ lines: [] })),
-      fetch("/api/hotspots").then((r) => r.json()).catch(() => ({ hotspots: [] })),
-      fetch("/api/sources").then((r) => r.json()).catch(() => ({ sources: [] })),
+      fetch(`/api/incidents${q}`).then((r) => r.json() as Promise<FC>),
+      fetch(`/api/lines${q}`).then((r) => r.json()).catch(() => ({ lines: [] })),
+      fetch(`/api/hotspots${q}`).then((r) => r.json()).catch(() => ({ hotspots: [] })),
+      fetch(`/api/sources${q}`).then((r) => r.json()).catch(() => ({ sources: [] })),
     ]);
     setData(inc);
     setLines(ln.lines ?? []);
@@ -113,17 +119,30 @@ export default function MapApp() {
     setLastSync(new Date().toISOString());
   }, []);
 
+  /* Live updates and polling run only while the tab is visible: a background tab costs nothing. */
   useEffect(() => {
-    load().catch(() => setLive("down"));
-    const es = new EventSource("/api/stream");
+    let es: EventSource | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
     let t: ReturnType<typeof setTimeout> | null = null;
-    es.addEventListener("ready", () => setLive("live"));
-    es.addEventListener("change", () => { if (t) clearTimeout(t); t = setTimeout(() => void load().catch(() => {}), 600); });
-    es.onerror = () => setLive("down");
-    es.onopen = () => setLive("live");
+    const start = () => {
+      void load().catch(() => setLive("down"));
+      es = new EventSource("/api/stream");
+      es.addEventListener("ready", () => setLive("live"));
+      es.addEventListener("change", () => { if (t) clearTimeout(t); t = setTimeout(() => void load().catch(() => {}), 600); });
+      es.onerror = () => setLive("down");
+      es.onopen = () => setLive("live");
+      poll = setInterval(() => void load().catch(() => {}), 120_000); // safety net if the stream is blocked
+    };
+    const stop = () => {
+      es?.close(); es = null;
+      if (poll) clearInterval(poll); poll = null;
+      if (t) clearTimeout(t); t = null;
+    };
+    const onVisibility = () => (document.visibilityState === "visible" ? (es ? null : start()) : stop());
+    if (document.visibilityState === "visible") start(); else void load().catch(() => {});
+    document.addEventListener("visibilitychange", onVisibility);
     const clockT = setInterval(() => tick((n) => n + 1), 30_000);
-    const poll = setInterval(() => void load().catch(() => {}), 60_000); // subway delays change every minute
-    return () => { es.close(); clearInterval(clockT); clearInterval(poll); if (t) clearTimeout(t); };
+    return () => { stop(); clearInterval(clockT); document.removeEventListener("visibilitychange", onVisibility); };
   }, [load]);
 
   const refreshMe = useCallback(async () => {
@@ -549,7 +568,7 @@ export default function MapApp() {
         {view.kind === "incident" && (
           <>
             <ViewHeader title={selected ? (selected.properties.source === "mta" ? sentence(selected.properties.title) : selected.properties.title) : "Not found"} onBack={pop} />
-            {selected ? <IncidentDetail f={selected} lineColor={lineColor} onChanged={load} />
+            {selected ? <IncidentDetail f={selected} lineColor={lineColor} onChanged={() => load(true)} />
               : <p className="note">This disruption has been resolved or removed.</p>}
           </>
         )}
@@ -579,7 +598,7 @@ export default function MapApp() {
         {view.kind === "report" && (
           <>
             <ViewHeader title="Report a problem" onBack={() => { setPending(null); pop(); }} backLabel="Cancel" />
-            <ReportForm pending={pending} onDone={async (id) => { setPending(null); await load(); setStack([{ kind: "home" }, { kind: "incident", id }]); }} />
+            <ReportForm pending={pending} onDone={async (id) => { setPending(null); await load(true); setStack([{ kind: "home" }, { kind: "incident", id }]); }} />
           </>
         )}
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SHORT_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,6 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const [fresh] = await query<{ at: string | null }>("SELECT max(updated_at) AS at FROM line_status");
   return NextResponse.json(
     { id, name: station.name, updatedAt: fresh?.at ?? null, arrivals },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers: SHORT_CACHE },
   );
 }

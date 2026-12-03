@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SHARED_CACHE } from "@/lib/cache";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -37,5 +38,5 @@ export async function GET() {
       ORDER BY sum(weight) DESC
       LIMIT 50`,
   );
-  return NextResponse.json({ hotspots: rows }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ hotspots: rows }, { headers: SHARED_CACHE });
 }

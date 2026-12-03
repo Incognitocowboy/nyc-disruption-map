@@ -119,6 +119,25 @@ The redesign (`DESIGN.md`) follows one rule: *color only on what's wrong*.
 - On phones the sheet's resting height is measured after each render so it ends exactly on a
   row boundary.
 
+## 8. A free-tier lesson: database data transfer
+
+Two days after launch, the database stopped accepting connections: Neon's free plan allows
+5 GB of data transfer a month, and the project had used 5.6 GB while compute was at 6.6 of 100
+CU-hours. Every open tab reloaded every incident, with full route shapes, every 60 seconds,
+including background tabs, and each reload was a full query. One tab left open for two days
+was enough to use it up.
+
+The fix had three parts:
+
+- **Send less.** Route-wide transit alerts that aren't drawn as lines now ship as a single point.
+  Geometry fell from 1.34 MB to 15 KB per load, and the whole response from ~1.5 MB to 184 KB.
+- **Cache at the edge.** Read-only API responses carry `s-maxage` headers, so Vercel's CDN serves
+  everyone from one copy and the database is queried at most once per window (5 minutes for
+  incidents; the feeds only change every 15).
+- **Stop when nobody's looking.** Polling and the live stream pause while the tab is hidden.
+
+Worst case is now about 1.6 GB a month with someone watching around the clock.
+
 ## Known limitations
 
 - **Con Edison and PSEG Long Island don't publish a permitted outage feed.** The DOE ODIN
